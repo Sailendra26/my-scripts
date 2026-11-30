@@ -2,17 +2,19 @@ SESSION-29:
 -----------
 
 ##)Terraform:
+--------------
 
 *)Terraform is an Infrastructure as Code (IaC) tool developed by HashiCorp. It is used to provision, manage, and modify
   infrastructure resources across multiple platforms using configuration files that define the required infrastructure.
+  These configuration files contain provider details, resource definitions,data sources, variables, and outputs.
 
 *)It helps automate infrastructure provisioning, maintain consistency across environments, reuse infrastructure , reduce manual effort, 
   and manage infrastructure through version-controlled code.
   
 *) .tf is the file extension used for Terraform configuration files. These files contain the required configuration to define and manage infrastructure.
-   The configuration files written in HCL (HashiCorp Configuration Language). 
+   The configuration files written in HCL format(HashiCorp Configuration Language). 
 
-*) Execute Terraform commands only in the path where we have .tf files 
+*) Execute Terraform commands only in the path where we have .tf files.
 
 Platforms supported by Terraform:
 
@@ -627,6 +629,16 @@ Remember:
 
 
 
+count -> list -> count.index
+for_each -> map -> each.key and each.value
+
+If I want to iterate list through for_each
+
+for_each = toset(list)
+
+each.value
+
+
 ##)Terraform – Output Block:
 ----------------------------
 
@@ -655,3 +667,95 @@ Where to write:
 - We can write an output block inside variables.tf.
 - Creating a separate outputs.tf file is not mandatory.
 - outputs.tf is only a naming convention used to organize output blocks.
+
+
+##Terraform Data Sources:
+-------------------------
+
+*)Data sources are used to retrieve information about existing resources from providers.  
+*)Data sources can also read resources created by other Terraform configurations. They aren't limited to manually created AWS resources
+
+
+Why do we use Data Sources?
+
+- To get information about existing infrastructure.
+- To avoid manually hardcoding resource details such as IDs.
+- To use existing infrastructure while creating new resources.
+
+
+Syntax:
+---
+
+data "PROVIDER_RESOURCE_TYPE" "NAME" {
+  # Query conditions
+}
+
+
+Example-1: Retrieve an existing AWS VPC
+
+data "aws_vpc" "id-name" {
+  default = true
+}
+
+How it works:
+
+- data → Declares a data source.
+- aws_vpc → AWS VPC data source type.
+- id-name → User-defined name.
+- default = true → Retrieves information about the default VPC.
+
+Accessing the retrieved information:
+---
+
+data.aws_vpc.existing.id --> This returns the ID of the retrieved VPC.
+
+
+#)Example-2: Suppose multiple VPCs exist in an AWS account. How can you retrieve a specific VPC id?
+
+data "aws_vpc" "your_vpc" {
+  filter {
+    name   = "tag:Name"
+    values = ["Megham-vpc-default"]
+  }
+}
+
+
+#)Example-3: Use an existing VPC while creating a subnet
+
+data "aws_vpc" "vpc-one" {
+  default = true
+}
+
+resource "aws_subnet" "main" {
+  vpc_id     = data.aws_vpc.vpc-one.id # Tells AWS inside which VPC to create the subnet
+  cidr_block =  "172.31.96.0/20" # Tells AWS which IP address range
+}
+
+How it works:
+
+- Data source retrieves information about the existing VPC.
+- data.aws_vpc.existing.id accesses its VPC ID.
+- The resource uses that VPC ID to create a subnet inside the VPC.
+
+
+Resource vs Data Source
+-----------------------
+
+Resource:
+- Used to create and manage infrastructure.
+- Declared using the resource block.
+- Can create, update and delete infrastructure.
+
+Data Source:
+- Used to retrieve information about existing infrastructure.
+- Declared using the data block.
+- Read-only; it does not create, update or delete the queried resource.
+
+
+Remember:
+
+- resource → Creates and manages infrastructure.
+- data     → Retrieves information about existing infrastructure.
+- A resource can directly access another resource's attributes.
+- A data source is useful when we need information about infrastructure
+  that already exists.
