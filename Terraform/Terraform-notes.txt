@@ -9,12 +9,11 @@ SESSION-29:
   These configuration files contain provider details, resource definitions,data sources, variables, and outputs.
 
 *)It helps automate infrastructure provisioning, maintain consistency across environments, reuse infrastructure , reduce manual effort, 
-  and manage infrastructure through version-controlled code.
+  and manage infrastructure through version-controlled code(which means Terraform code is stored and tracked in Git.)
   
-*) .tf is the file extension used for Terraform configuration files. These files contain the required configuration to define and manage infrastructure.
-   The configuration files written in HCL format(HashiCorp Configuration Language). 
+*) .tf is the file extension used for Terraform configuration files.The configuration files written in HCL format(HashiCorp Configuration Language). 
 
-*) Execute Terraform commands only in the path where we have .tf files.
+*)We execute Terraform commands only in the terraform working directory where our .tf files are present.
 
 Platforms supported by Terraform:
 
@@ -95,11 +94,8 @@ Terraform apply command ask for user confirmation before executing the changes b
 To skip the confirmation, use the '-auto-approve' flag. 
 Remember: -auto-approve means Terraform executes without asking for your approval. 🫂
 
-Examples:
+Example:
 terraform apply -auto-approve
-
-
-
 
 4. terraform destroy:
    
@@ -183,11 +179,11 @@ Explanation:
 Terraform – Resource Naming Rules:
 ----------------------------------
 
-Same Terraform working folder:
+If Same Terraform working folder:
 
 *)Same resource type + same local name → Not allowed
 
-Different Terraform working folders:
+If Different Terraform working folders:
 
 *)Same resource type + same local name → Allowed
 
@@ -196,22 +192,21 @@ Different Terraform working folders:
 SESSION-30:
 ------------
 
-
 ##) .gitignore:
 ---------------
 
-*) .gitignore is a file used by Git to specify which files and directories should be ignored and not tracked by Git.
+*) .gitignore is a file used by Git to specify which files and directories should be ignored and they will not be tracked by Git.
 
 Why do we need it?
 
-- To avoid pushing unnecessary files to GitHub.
+- To avoid pushing unnecessary files to GitHub(.terraform/, *.tfstate and *.tfvars etc.....)
 - To prevent sensitive files from being uploaded.
 - To keep the repository clean.
 
 Remember this distinction:
 
-- New, untracked files → .gitignore prevents Git from tracking them.
-- Already tracked files → .gitignore alone won't stop Git from tracking them.
+- If New, untracked files → .gitignore prevents Git from tracking them.
+- If Already tracked files → .gitignore alone won't stop Git from tracking them.
 
 Example:
 
@@ -221,14 +216,10 @@ Example:
 *.tfvars
 
 
-##) Data Types:
---------------
-
-
-Terraform Data Types:
+##) Terraform Data Types:
+-------------------------
 
 NOTE:
-
 *)Terraform uses these official data type names when declaring variable types.
 
 Terraform supports the following data types:
@@ -269,8 +260,7 @@ Terraform supports the following data types:
 
 
 5. Map:
-   Stores values in key-value pairs.
-   All values must have the same data type.
+   Stores values in key-value pair format. All values must have the same data type.
 
    Example:
    instance_types = {
@@ -280,7 +270,7 @@ Terraform supports the following data types:
 
 
 6. Object:
-   Stores multiple named attributes, which can have different data types.
+   Stores multiple key-value pairs, which can have different data types.
 
    Example:
    server = {
@@ -337,12 +327,11 @@ NOTE:
 
 Terraform uses these official data type names when declaring variable types.
 
+---------------------------------------------------------------------------
 
 
 ##) Terraform Variables:
 ------------------------
-
-1. What are Variables in Terraform?
 
 Variables are used to pass values to Terraform configurations instead of hardcoding values directly in resource blocks.
 
@@ -353,9 +342,9 @@ Why do we use Variables?
 - To use different values for DEV, QA and PROD environments.
 
 
-#) Variable Declaration:
+1) Variable Declaration:
 
-We declare variables using the "variable" block that contain variable properties such as type, default, description, etc.
+We declare variables using the "variable" block that contain the arguments such as type, default, description, etc.
 
 Syntax:
 
@@ -390,7 +379,7 @@ Examples:
 
 
 
-#) Accessing Variables:
+2) Accessing Variables:
 
 We access variables using the "var" keyword.
 
@@ -509,15 +498,14 @@ description - Provides information about the variable.
 sensitive - When set to true, Terraform hides the variable value in normal CLI output.It does not encrypt the value.
 nullable - Controls whether the variable can accept a null value.
 
-
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
 
 
 ##)Terraform Conditions:
 ------------------------
 
 Definition:
-Conditions in Terraform are used to choose a value or control
-resource creation based on whether a condition is true or false.
+Conditions in Terraform are used to control resource creation or choose a value based on whether a condition is true or false.
 
 Syntax:
 condition ? true_value : false_value
@@ -598,7 +586,7 @@ aws_instance.server[2]
 Syntax:
 for_each = map or set
 
-Example:
+Example-1: Using set 
 
 resource "aws_instance" "server" {
   for_each      = toset(["web", "app", "db"])
@@ -617,6 +605,19 @@ Instance references:
 aws_instance.server["web"]
 aws_instance.server["app"]
 aws_instance.server["db"]
+
+Example-2: Using Map 
+
+resource "aws_instance" "server" {
+  for_each = {
+    web = "t2.micro"
+    app = "t2.small"
+    db  = "t3.medium"
+  }
+
+  ami           = "ami-xxxxxxxx"
+  instance_type = each.value
+}
 
 
 Remember:
@@ -672,8 +673,11 @@ Where to write:
 ##Terraform Data Sources:
 -------------------------
 
-*)Data sources are used to retrieve information about existing resources from providers.  
-*)Data sources can also read resources created by other Terraform configurations. They aren't limited to manually created AWS resources
+*) Data sources are used to query or retrieve the information about existing resources from providers.The retrieved information can be used to create new resources.
+ 
+*) A resource created in one Terraform working directory can be accessed from another working directory using Data Sources.
+
+*) Data Sources query the existing resource information directly from the provider (AWS), not from another folder's state file.
 
 
 Why do we use Data Sources?
@@ -691,7 +695,25 @@ data "PROVIDER_RESOURCE_TYPE" "NAME" {
 }
 
 
-Example-1: Retrieve an existing AWS VPC
+#)Example-1: Use an existing VPC while creating a subnet
+
+data "aws_vpc" "vpc-one" {
+  default = true
+}
+
+resource "aws_subnet" "main" {
+  vpc_id     = data.aws_vpc.vpc-one.id  	# Tells AWS inside which VPC to create the subnet
+  cidr_block =  "172.31.96.0/20" 			# Tells AWS which IP address range
+}
+
+How it works:
+
+- Data source retrieves information about the existing VPC.
+- data.aws_vpc.existing.id accesses its VPC ID.
+- The resource uses that VPC ID to create a subnet inside the VPC.
+
+
+#)Example-2: Retrieve an existing AWS VPC
 
 data "aws_vpc" "id-name" {
   default = true
@@ -705,12 +727,12 @@ How it works:
 - default = true → Retrieves information about the default VPC.
 
 Accessing the retrieved information:
----
+-----
 
 data.aws_vpc.existing.id --> This returns the ID of the retrieved VPC.
 
 
-#)Example-2: Suppose multiple VPCs exist in an AWS account. How can you retrieve a specific VPC id?
+#)Example-3: Suppose multiple VPCs exist in an AWS account. How can you retrieve a specific VPC id?
 
 data "aws_vpc" "your_vpc" {
   filter {
@@ -720,22 +742,6 @@ data "aws_vpc" "your_vpc" {
 }
 
 
-#)Example-3: Use an existing VPC while creating a subnet
-
-data "aws_vpc" "vpc-one" {
-  default = true
-}
-
-resource "aws_subnet" "main" {
-  vpc_id     = data.aws_vpc.vpc-one.id # Tells AWS inside which VPC to create the subnet
-  cidr_block =  "172.31.96.0/20" # Tells AWS which IP address range
-}
-
-How it works:
-
-- Data source retrieves information about the existing VPC.
-- data.aws_vpc.existing.id accesses its VPC ID.
-- The resource uses that VPC ID to create a subnet inside the VPC.
 
 
 Resource vs Data Source
@@ -752,10 +758,589 @@ Data Source:
 - Read-only; it does not create, update or delete the queried resource.
 
 
-Remember:
+####IMP)Terraform state:
+------------------------
 
-- resource → Creates and manages infrastructure.
-- data     → Retrieves information about existing infrastructure.
-- A resource can directly access another resource's attributes.
-- A data source is useful when we need information about infrastructure
-  that already exists.
+Default file :  terraform.tfstate
+ 
+*)Terraform State is a file that Terraform uses to track the infrastructure resources it manages.
+
+*)It acts like memory for Terraform, maintains the current state of resources and helps manage them during future operations.
+
+*)Terraform creates the 'terraform.tfstate' file automatically in the terraform working directory when you run 'terraform apply' for the first time and the state file 
+  gets updated during subsequent Terraform operations as well.
+
+- If changes found then Terraform applies the required changes. If not found any then it display as 'No changes' but it won't create the resources again and again
+  even you exceute the same configuration multiple times. which means first it checks it's .tfstate file to confirm whether the Desired-infra(that is in .tf file)
+  matches the changes in .tfsate file, if it found new changes then it will go ahead and work on them, if not it won't do anything.
+- The state file gets updated with the latest resource information if new changes found else remain same.
+
+
+Note:
+-----
+Terraform configuration tells Terraform what infrastructure we want.
+Terraform State tells Terraform what infrastructure it is already managing.
+
+
+TERRAFORM STATE - PRACTICAL EXAMPLE
+===================================
+
+Step-1: Create main.tf
+
+resource "aws_instance" "test" {
+  ami           = "ami-xxxxxxxx"
+  instance_type = "t2.micro"
+
+  tags = {
+    Name = "terraform-state-demo"
+  }
+}
+
+
+Step-2: First-time execution
+
+Commands:
+
+terraform init
+terraform plan
+terraform apply -auto-approve
+
+- Terraform creates the EC2 instance in AWS.
+- Terraform automatically creates the terraform.tfstate file.
+- The state file records or saves the resource details and its AWS ID.
+
+Step-3: Execute the same configuration again second time 
+
+
+Run: terraform plan 
+
+- Terraform refreshes the state.
+- Compares the desired configuration(that is in .tf file) with actual infrastructure(existing infra in AWS).
+- Identifies the required changes if there are any .
+
+Step-4: Apply the changes
+
+Command: terraform apply
+
+- If changes found then Terraform applies the required changes. If not found any then it display as 'No changes' but it won't create the resources again and again
+  even you exceute the same configuration multiple times. which means first it checks it's .tfstate file to confirm whether the Desired-infra(that is in .tf file)
+  matches the changes in .tfsate file, if it found new changes then it will go ahead and work on them, if not it won't do anything.
+- The state file gets updated with the latest resource information if new changes found else remain same.
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+##IMP) 'Terraform Plan' Flow:
+-----------------------------
+
+what happens when we run 'Terraform Plan' command?
+
+1. First Terraform reads the .tf files to understand the desired infrastructure.
+                              |
+                              ↓
+2. Then it reads the state file to identify the resources previously created and tracked.
+                              |
+                              ↓
+3. It checks the actual infrastructure in the provider (AWS) and refreshes the state with the latest information.
+                              |
+                              ↓
+4. It compares the desired configuration with the refreshed state and identifies the required changes.
+                              |
+                              ↓
+5. It displays the proposed changes as an execution plan.
+
+Example:
+If an EC2 instance is manually deleted from AWS, Terraform detects that it is missing and proposes creating it again.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+##) Terraform Remote State:
+---------------------------
+
+Definition:
+Remote State is used to store Terraform state files in a remote location instead of storing them locally.
+
+Default:
+Terraform stores the state file (terraform.tfstate) locally by default.
+
+Why do we use Remote State?
+- When multiple team members work on the same Terraform project, they need access to a common state file.
+- By storing the state file in a remote location, team members can access the shared state file instead of maintaining separate local copies.
+
+Examples of remote storage:
+- AWS S3
+- Terraform Cloud
+
+Use case:
+In real-time projects, teams use Remote State to store the state file centrally so that multiple team members can work with the same Terraform state.
+
+
+Configure Terraform Remote State using AWS S3:
+----------------------------------------------
+
+Step 1: Create an S3 Bucket
+---------------------------
+1. Open AWS Console → S3.
+2. Click Create bucket.
+3. Enter a globally unique bucket name.
+4. Select the required AWS region.
+5. Enable Bucket Versioning.
+6. Keep Block Public Access enabled.
+7. Create the bucket.
+
+Step 2: Configure S3 Backend
+----------------------------
+Add the following backend block inside a .tf file:
+
+terraform {
+  backend "s3" {
+    bucket       = "megham-remote-state"
+    key          = "dev/terraform.tfstate"
+    region       = "us-east-1"
+    use_lockfile = true
+  }
+}
+
+Arguments:
+- bucket → Name of the S3 bucket.
+- key → Path and filename where the state file will be stored inside the bucket.
+- region → AWS region where the S3 bucket is created.
+- use_lockfile → Enables state locking using an S3 lock file.
+
+Note:
+The dev folder does not need to be created manually.S3 uses the key prefix to organize the state file.
+
+Step 3: Initialize the Backend
+------------------------------
+Run:
+
+terraform init
+
+- Terraform initializes the S3 backend.
+- If a local state file already exists, Terraform asks whether
+  to migrate the existing state to S3.
+- Enter yes to migrate the state.
+
+Step 4: Verify Remote State
+---------------------------
+1. Open the S3 bucket.
+2. Open the dev/ folder.
+3. Verify that terraform.tfstate is present.
+
+Step 5: Cleanup
+---------------
+1. Run terraform destroy from the Terraform working directory.
+2. Delete the state object and its previous versions from S3.
+3. Delete the S3 bucket.
+
+Important:
+Do not delete the S3 bucket before running terraform destroy.
+Terraform needs access to the remote state while destroying resources.
+
+
+
+##)Terraform Functions:
+-----------------------
+
+*)Terraform functions are built-in functions used to manipulate and transform the values in Terraform configuration files.
+  They can be used with strings, numbers, lists, maps and other data types.
+
+manipulate(change),
+transform(one format to another)
+
+
+1.)lookup():
+------------
+
+Definition:
+lookup() function is used to get a value from a map using its key.
+
+Syntax:
+lookup(map name, key, default_value)
+
+Example:
+variable "instance_types" {
+  default = {
+    dev  = "t2.micro"
+    qa   = "t2.small"
+    prod = "t3.medium"
+  }
+}
+
+instance_type = lookup(var.instance_types, "dev", "t2.micro")
+
+Important:
+- The third argument in lookup() is the default value.
+- If the specified key is found, its corresponding value is returned.
+- If the key is not found, the default value is returned.
+- The default value is optional. If the third value is omitted(means left out or not provided) and the key is not found, then Terraform returns an error.
+
+Use case:
+When we need to select a value based on an environment or key.
+
+Real-time:
+We can maintain different instance types for dev, QA and production and retrieve the required instance type based on the environment.
+
+
+2.file():
+---------
+
+Definition:
+file() function is used to read the content of an existing file.
+
+Syntax:
+file(path)
+
+Example:
+user_data = file("userdata.sh")
+
+Use case:
+When we need to read an external file and use its content in Terraform.
+
+Real-time:
+We can maintain EC2 user data or configuration scripts in separate files and read them using the file() function.
+
+
+3.templatefile():
+-----------------
+
+Definition:
+templatefile() function is used to read a template file and provide values to its placeholders using a map and generate the final content.
+
+Syntax:
+templatefile(path, vars)
+
+Arguments:
+- path → Location of the template file.
+- vars → A map containing values for the placeholders.
+
+Example 1: Template file in the same directory, see which path u are giving 
+----------------------------------------------------------------------------
+
+Folder structure:
+
+terraform-project/
+│
+├── main.tf
+└── userdata.sh.tftpl
+
+userdata.sh.tftpl:
+
+#!/bin/bash
+echo "Welcome to ${environment}"
+echo "Application: ${app_name}"
+
+main.tf:
+
+user_data = templatefile("userdata.sh.tftpl", {
+  environment = "dev"
+  app_name    = "roboshop"
+})
+
+Generated content:
+
+#!/bin/bash
+echo "Welcome to dev"
+echo "Application: roboshop"
+
+
+Example 2: Template file inside a subdirectory, see which path u are giving 
+---------------------------------------------------------------------------
+
+Folder structure:
+
+terraform-project/
+│
+├── main.tf
+└── templates/
+    └── userdata.sh.tftpl
+
+main.tf:
+
+user_data = templatefile("templates/userdata.sh.tftpl", {
+  environment = "dev"
+  app_name    = "roboshop"
+})
+
+
+Use case:
+When we need to generate files dynamically using variable values.
+
+Real-time:
+We can maintain a common user-data template and reuse it for dev, QA and production by passing different values.
+
+Important:
+- .tftpl is a commonly used file extension for Terraform template files.
+- The template file contains placeholders such as ${environment}.
+- templatefile() replaces those placeholders with supplied values.
+- The function returns the generated content as a string.
+- The file path is relative to the current working directory.
+
+
+4.join():
+---------
+
+Definition:
+join() function is used to combine list of strings into a single string using a separator.
+
+Syntax:
+join(separator, list)
+
+Example:
+join(",", ["dev", "qa", "prod"])
+
+Output:
+"dev,qa,prod"
+
+Use case:
+When we need to convert a list of strings into a single string.
+
+Real-time:
+Useful when a resource attribute or configuration expects a single comma-separated string instead of a list.
+
+5.split():
+----------
+
+Definition:
+split() function is used to divide a string into a list of strings based on a separator.
+
+Syntax:
+split(separator, string)
+
+Example:
+split(",", "dev,qa,prod")
+
+Output:
+["dev", "qa", "prod"]
+
+Use case:
+When we need to convert a single string into a list.
+
+Real-time:
+Useful when values are provided as comma-separated strings but Terraform needs them as a list.
+
+6.length():
+-----------
+
+Definition:
+length() is used to find the number of elements in a list, map, or the number of characters in a string.
+
+Syntax:
+length(value)
+
+Example:
+length(["dev", "qa", "prod"])
+
+Output:
+3
+
+Use case:
+When we need to identify the number of elements in a collection.
+
+Real-time:
+We can use it to determine how many instances or subnets need to be created based on the number of values provided.
+
+7.merge():
+----------
+
+Definition:
+merge() is used to combine two or more maps into a single map.
+
+Syntax:
+merge(map1, map2, ...)
+
+Example-1:
+
+merge(
+  {
+    environment = "dev"
+    owner       = "team-a"
+  },
+  {
+    project = "roboshop"
+    owner   = "team-b"
+  },
+  {
+    environment = "prod"
+  }
+)
+
+Output:
+
+{
+  environment = "prod"
+  owner       = "team-b"
+  project     = "roboshop"
+}
+
+Explanation:
+- environment → "prod" wins because the third map overrides the first map's value "dev".
+- owner → "team-b" wins because the second map overrides the first map's value "team-a".
+- project → "roboshop" comes from the second map.
+
+Important:
+If the same key exists in multiple maps, the value from the last map containing that key takes precedence.
+
+Example-2:
+
+merge(
+  {
+    environment = "dev"
+    owner       = "team-a"
+  },
+  {
+    project = "roboshop"
+  }
+)
+
+Output:
+{
+  environment = "dev"
+  owner       = "team-a"
+  project     = "roboshop"
+}
+
+Use case:
+When we need to combine common and environment-specific values.
+
+Real-time:
+Maintaining common tags in one map and environment-specific tags
+in another map, then combining them using merge().
+
+---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+##) Terraform Locals:
+---------------------
+
+*) Locals are named values defined inside a locals block. we can store values or expressions(values combined or calculated
+   using variables or other values) inside locals block and reuse them in Terraform configuration whenever required.
+
+*)locals are like variables but it has many extra capabilities:
+
+1. variables can be overriden, locals can't be overriden
+2. you can use variables inside locals. but we can't use one variable in another variable
+3. you can store expressions or functions inside locals block and reuse them whenever required
+
+
+Expression means : 
+
+Example:
+common_name = "${var.Project}-${var.Environment}"
+
+Syntax:
+
+locals {
+  name = value
+}
+
+Example:
+
+locals {
+  ami_id        = "ami-0055977a6e828a4f4"
+  instance_type = "t3.micro"
+  common_name   = "${var.Project}-${var.Environment}"
+}
+
+
+Referencing Local Values:
+-------------------------
+
+To access a local value, use the 'local' keyword followed by the local value name.
+
+Example:
+
+local.ami_id
+local.instance_type
+local.common_name
+
+
+Using Locals in EC2 Resource:
+-----------------------------
+
+resource "aws_instance" "ec2-server" {
+  ami           = local.ami_id
+  instance_type = local.instance_type
+
+  tags = local.ec2_tags
+}
+
+Here:
+- ami and instance_type are arguments defined by the AWS provider.
+- local.ami_id and local.instance_type refer to local values.
+- The local values are assigned to the respective resource arguments.
+
+
+Using Variables inside Locals:
+------------------------------
+
+Locals can refer to input variables and combine their values.
+
+Example:
+
+locals {
+  common_name = "${var.Project}-${var.Environment}"
+}
+
+If:
+Project     = "roboshop"
+Environment = "dev"
+
+Result:
+common_name = "roboshop-dev"
+
+
+Using merge() with Locals:
+--------------------------
+
+merge() combines two or more maps into a single map.
+
+Example:
+
+locals {
+  ec2_tags = merge(
+    var.common_tags,
+    {
+      Name = "${local.common_name}-ec2"
+    }
+  )
+}
+
+Here:
+- var.common_tags contains common tags.
+- The second map adds a resource-specific Name tag.
+- merge() combines both maps into local.ec2_tags.
+
+The resulting map can be assigned to the EC2 resource:
+
+tags = local.ec2_tags
+
+
+##) Variables vs Locals:
+------------------------
+
+Variables:
+- Used to receive input values.
+- Values can be supplied or overridden through variable files,
+  command-line arguments, etc.
+
+Locals:
+- Used to define named values inside the configuration.
+- Can refer to variables, data sources, other locals and functions.
+- Cannot be directly overridden through command-line variables
+  like input variables.
+
+
+##) Hands-on:
+-------------
+
+1. Created locals.tf to define local values.
+2. Used a hardcoded AMI ID because the trainer's AMI ID might
+   not be available in the current AWS environment.
+3. Used Project and Environment variables to generate common_name.
+4. Used merge() to combine common tags map with a resource-specific
+   Name tag map.
+5. Referenced local values inside the EC2 resource.
+6. Executed terraform plan and terraform apply.
+7. Successfully created an EC2 instance.
+8. Verified the instance in the AWS Console.
+9. Verified the Terraform state file in the S3 bucket.
