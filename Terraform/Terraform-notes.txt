@@ -1344,3 +1344,108 @@ Locals:
 7. Successfully created an EC2 instance.
 8. Verified the instance in the AWS Console.
 9. Verified the Terraform state file in the S3 bucket.
+
+
+------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+##) Dynamic Block in Terraform:
+----------------------------------
+
+*) Dynamic block is used to generate multiple nested blocks dynamically instead of writing each block manually.
+
+*) It helps avoid repeating the same nested block multiple times in a resource or data source.
+
+Note:
+Dynamic block can be used with resources or data sources that support repeatable nested blocks.
+
+
+
+Syntax:
+
+dynamic "block_name" {
+  for_each = collection
+
+  content {
+    # Arguments for the nested block
+  }
+}
+
+
+Example:
+Generating multiple ingress rules inside an AWS Security Group.
+
+resource "aws_security_group" "demo" {
+  dynamic "ingress" {
+    for_each = var.ingress_rules
+
+    content {
+      from_port   = ingress.value.from_port
+      to_port     = ingress.value.to_port
+      protocol    = ingress.value.protocol
+      cidr_blocks = ingress.value.cidr_blocks
+    }
+  }
+}
+
+Explanation:
+- dynamic "ingress" → Generates multiple ingress blocks.
+- for_each → Iterates through the supplied rules.
+- content → Defines the configuration of each generated block.
+- ingress.value → Accesses the current rule's values.
+
+Note:
+See it is not limited to Security Group, Dynamic blocks can be used with resources or data sources that support repeatable nested blocks.
+
+Example use cases:
+- Security Group ingress rules.
+- Security Group egress rules.
+- Other supported nested configuration blocks.
+
+
+##) Ingress and Egress Rules:
+=============================
+
+*) Ingress rules control incoming network traffic to a resource.
+
+*) Egress rules control outgoing network traffic from a resource.
+
+*) These rules are configured in Security Groups to control
+   the traffic allowed into and out of associated resources.
+
+Examples:
+
+Ingress:
+- Port 80  → Allows HTTP traffic.
+- Port 22  → Allows SSH access.
+- Port 443 → Allows HTTPS traffic.
+
+Egress:
+- Port 443 → Allows outgoing HTTPS connections.
+
+*) Security Groups act as virtual firewalls for AWS resources
+   such as EC2 instances.
+
+*) Security Groups are stateful. If incoming traffic is allowed,
+   the response traffic is automatically allowed, and vice versa.
+
+Purpose:
+Ingress and Egress rules control which network traffic is
+allowed into and out of an EC2 instance.
+
+
+##) Difference Between Normal for_each and Dynamic Block:
+=========================================================
+
+Normal for_each:
+- Used to create multiple instances of resources or modules.
+
+Dynamic Block:
+- Used to generate multiple nested blocks inside a resource
+  or data source.
+
+Example:
+- for_each → Creates multiple EC2 instances.
+- Dynamic block → Generates multiple ingress rules
+  inside a Security Group.
