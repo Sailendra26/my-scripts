@@ -1449,3 +1449,174 @@ Example:
 - for_each → Creates multiple EC2 instances.
 - Dynamic block → Generates multiple ingress rules
   inside a Security Group.
+  
+  
+##) Terraform Provisioners:
+===========================
+
+*) Provisioners are used to perform additional actions on a
+   resource after it is created or before it is destroyed.
+
+*) They help execute commands or copy files during the
+   Terraform resource lifecycle.
+
+
+##) Terraform Provisioners:
+===========================
+
+*) Provisioners are used to perform additional actions on a
+   resource after it is created or before it is destroyed.
+   
+*) They help execute commands or copy files on a remote
+   machine during resource creation or before destruction.
+   
+*) Ypou can write n number of provisioner blocks. 
+
+
+##) Types of Provisioners:
+==========================
+
+Terraform has three commonly used built-in provisioner types:
+
+1. file
+2. local-exec
+3. remote-exec
+
+
+##) 1. File Provisioner:
+-----------------------
+
+*) The file provisioner is used to copy files or directories from the machine running Terraform to a remote resource.
+   It require a connection block to connect to the remote server.
+
+Syntax:
+
+provisioner "file" {
+  source      = "local_file_path"
+  destination = "remote_file_path"
+
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    private_key = file("terraform.pem")
+    host        = self.public_ip
+  }
+}
+
+Example:
+
+provisioner "file" {
+  source      = "app.conf"
+  destination = "/tmp/app.conf"
+
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    private_key = file("terraform.pem")
+    host        = self.public_ip
+  }
+}
+
+Here:
+- source      → File path on the local machine.
+- destination → Location where the file is copied on the remote machine.
+- connection  → Provides SSH connection details.
+- host        → Public IP of the remote EC2 instance.
+- user        → SSH username.
+- private_key → Reads the SSH private key file.
+
+
+##) 2. Local-exec Provisioner:
+------------------------------
+
+*) The local-exec provisioner is used to execute commands
+   on the machine where Terraform is running.
+
+Syntax:
+
+provisioner "local-exec" {
+  command = "command_to_execute"
+}
+
+Example:
+
+provisioner "local-exec" {
+  command = "echo ${self.public_ip} >> public_ips.txt"
+}
+
+Here:
+- command → Command to execute.
+- self -> It allows the provisioner to access attributes of the resource in which it is defined.
+- self.public_ip → Public IP of the created EC2 instance.
+- public_ips.txt → File created or updated on the local machine.
+
+
+##) 3. Remote-exec Provisioner:
+-------------------------------
+
+*) The remote-exec provisioner is used to execute commands or scripts on a remote machine or server.
+   It require a connection block to connect to the remote server
+
+Syntax:
+
+provisioner "remote-exec" {
+  inline = [
+    "command1",
+    "command2"
+  ]
+
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    private_key = file("terraform.pem")
+    host        = self.public_ip
+  }
+}
+
+Example:
+
+provisioner "remote-exec" {
+  inline = [
+    "sudo yum install nginx -y",
+    "sudo systemctl start nginx"
+  ]
+
+  connection {
+    type        = "ssh"
+    user        = "ec2-user"
+    private_key = file("terraform.pem")
+    host        = self.public_ip
+  }
+}
+
+Here:
+- inline → List of commands to execute on the remote machine.
+- connection → Establishes the SSH connection.
+- Commands are executed on the remote EC2 instance.
+
+
+##) Difference Between Provisioners:
+====================================
+
+file:
+Copies files from local machine to remote resource.
+
+local-exec:
+Executes commands on the machine running Terraform.
+
+remote-exec:
+Executes commands on the remote resource.
+
+
+##) Important:
+==============
+
+*) Local machine means the machine where Terraform is executed.
+   It can be a laptop, Jenkins server, or another machine.
+
+*) Remote-exec and file provisioners require a connection
+   to the remote server, such as SSH for a Linux EC2 instance.
+
+*) Provisioners are generally considered a last resort(option).
+   Terraform recommends using alternatives such as cloud-init
+   or configuration-management tools when possible.
