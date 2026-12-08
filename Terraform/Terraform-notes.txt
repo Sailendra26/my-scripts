@@ -79,6 +79,15 @@ Terraform Basic Commands:
    
 *)Initializes the Terraform working directory and downloads the required provider plugins and modules.
 
+WHEN TO RE RUN TERRAFORM INIT AGAIN?
+
+1. When we add a new provider or changes in provider.
+2. When we add a new module or change its source.
+3. When we change the backend configuration.
+
+NOTE:
+Terraform init initializes the required providers, modules and backend configuration.
+
 2. terraform plan:
    
 *)Shows a preview of the changes that Terraform will make to create, modify, or destroy infrastructure resources.
