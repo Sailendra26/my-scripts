@@ -1450,15 +1450,6 @@ Example:
 - Dynamic block → Generates multiple ingress rules
   inside a Security Group.
   
-  
-##) Terraform Provisioners:
-===========================
-
-*) Provisioners are used to perform additional actions on a
-   resource after it is created or before it is destroyed.
-
-*) They help execute commands or copy files during the
-   Terraform resource lifecycle.
 
 
 ##) Terraform Provisioners:
@@ -1620,3 +1611,746 @@ Executes commands on the remote resource.
 *) Provisioners are generally considered a last resort(option).
    Terraform recommends using alternatives such as cloud-init
    or configuration-management tools when possible.
+   
+   
+##) Important Limitation of Terraform Provisioners:
+====================================================
+
+*) Changes to provisioner configuration can trigger the replacement of the associated resource which means 
+   resource can be destroyed and recreated which is not at all good in real world project.
+
+
+Example:
+
+If we correct a spelling mistake in an Nginx installation command inside a 'remote-exec provisioner' and run terraform apply command again, 
+Terraform may destroy the existing EC2 instance and create a new one.
+
+Real-world impact:
+
+- Application downtime.
+- Existing EC2 instance may be destroyed.
+- Software and configurations need to be applied again.
+
+**VERY IMPORTANT) This is one of the reasons Terraform recommends using provisioners as a last resort(option).
+
+
+Recommended approach:
+
+- Use Terraform to provision infrastructure.
+- Use Ansible or other configuration-management tools to install and configure software.
+
+Benefit:
+
+We can update and execute configuration tasks on an existing server without recreating the EC2 instance.
+
+------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+##) TERRAFORM – MANAGING MULTIPLE ENVIRONMENTS:
+-----------------------------------------------
+
+In Terraform, we can manage multiple environments such as DEV, QA and PROD using the same Terraform configuration with different environment-specific variable values.
+
+Terraform supports different approaches for managing multiple environments:
+
+1. .tfvars files
+2. Terraform Workspaces
+3. Terraform Modules
+
+
+WHY DO WE NEED MULTIPLE ENVIRONMENTS?
+
+In real-time projects, we maintain different environments such as DEV, QA, and PROD. 
+Each environment may require different infrastructure configurations with same terraform configuration.
+
+Example:
+
+DEV  -> t3.micro
+PROD -> t3.small
+
+Instead of writing separate Terraform resource configurations for each environment, we can maintain common Terraform files and 
+provide different variable values through separate .tfvars files.
+
+
+
+1) .tfvars files:
+-----------------
+
+
+PROJECT DIRECTORY STRUCTURE:
+
+tfvars-multi-env-config/
+|
+|-- dev/
+|   |-- backend.hcl
+|   |-- dev.tfvars
+|
+|-- prod/
+|   |-- backend.hcl
+|   |-- prod.tfvars
+|
+|-- ec2.tf
+|-- locals.tf
+|-- provider.tf
+|-- variables.tf
+
+
+PURPOSE OF EACH FILE:
+
+variables.tf  -> Declares input variables required by Terraform.
+locals.tf     -> Defines local values that are used within the Terraform configuration.
+ec2-sg.tf        -> Defines EC2 and Security Group resources.
+provider.tf   -> Configures the AWS provider and declares the S3 backend.
+dev.tfvars    -> Contains DEV-specific variable values.
+prod.tfvars   -> Contains PROD-specific variable values.
+dev/backend.hcl  -> Contains DEV S3 backend configuration.
+prod/backend.hcl -> Contains PROD S3 backend configuration.
+
+
+EC2-SG.TF - resource configuration file:
+--------------------------------------
+
+resource "aws_instance" "terraform" {
+  ami                    = var.ami_id
+  instance_type          = var.instance_type
+  vpc_security_group_ids = [aws_security_group.allow_all.id]
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name = "${local.common_name}-tfvars-multi-env"
+    }
+  )
+}
+
+resource "aws_security_group" "allow_all" {
+  name = "${local.common_name}-tfvars-multi-env"
+
+  egress {
+    from_port   = var.egress_from_port
+    to_port     = var.egress_to_port
+    protocol    = "-1"
+    cidr_blocks = var.cidr
+  }
+
+  ingress {
+    from_port   = var.ingress_from_port
+    to_port     = var.ingress_to_port
+    protocol    = var.protocol
+    cidr_blocks = var.cidr
+  }
+
+  tags = merge(
+    local.common_tags,
+    {
+      Name = "${local.common_name}-tfvars-multi-env"
+    }
+  )
+}
+
+
+
+COMMAND EXECUTION FLOW:
+--------------------------
+
+All commands are executed from the Terraform root directory:
+
+tfvars-multi-env-config/
+
+
+STEP-1: TERRAFORM INIT
+
+DEV:
+
+terraform init -backend-config=dev/backend.hcl
+
+It loads the DEV backend configuration from dev/backend.hcl.
+
+It initializes Terraform using the DEV S3 backend and configures the DEV S3 bucket as the remote state storage location.
+Terraform stores the state file in this backend when infrastructure state is created or updated.
+
+
+STEP-2: TERRAFORM PLAN
+
+DEV:
+
+terraform plan -var-file=dev/dev.tfvars
+
+It loads the DEV-specific variable values from dev/dev.tfvars and generates an execution plan using those values.
+
+For example:
+
+environment   = "dev"
+instance_type = "t3.micro"
+
+Terraform previews the infrastructure changes without creating the resources.
+
+
+STEP-3: TERRAFORM APPLY:
+
+DEV:
+
+terraform apply -auto-approve -var-file=dev/dev.tfvars
+
+It loads the DEV-specific variable values from dev/dev.tfvars and creates the infrastructure using those values.
+-auto-approve skips the manual approval prompt.
+
+
+STEP-4: SWITCH TO PROD BACKEND:
+
+terraform init -reconfigure -backend-config=prod/backend.hcl
+
+It loads the PROD backend configuration from prod/backend.hcl and configures Terraform to use the PROD S3 backend instead of the previously configured DEV backend.
+
+-reconfigure tells Terraform to use the new backend configuration without migrating the existing state.
+
+
+STEP-5: TERRAFORM PLAN:
+
+PROD:
+
+terraform plan -var-file=prod/prod.tfvars
+
+It loads the PROD-specific variable values from prod/prod.tfvars and generates an execution plan using those values.
+
+For example:
+
+environment   = "prod"
+instance_type = "t3.small"
+
+Terraform previews the infrastructure changes without creating the resources.
+
+
+STEP-6: TERRAFORM APPLY:
+
+PROD:
+
+terraform apply -auto-approve -var-file=prod/prod.tfvars
+
+It loads the PROD-specific variable values from prod/prod.tfvars and creates the infrastructure using those values.
+
+-auto-approve skips the manual approval prompt.
+
+
+STEP-7: TERRAFORM DESTROY
+
+Destroy DEV:
+
+First, switch to the DEV backend:
+
+terraform init -reconfigure -backend-config=dev/backend.hcl
+
+Then destroy DEV infrastructure:
+
+terraform destroy -var-file=dev/dev.tfvars
+
+
+Destroy PROD:
+
+First, switch to the PROD backend:
+
+terraform init -reconfigure -backend-config=prod/backend.hcl
+
+Then destroy PROD infrastructure:
+
+terraform destroy -var-file=prod/prod.tfvars
+
+
+WHY DO WE USE TERRAFORM DESTROY?
+
+It deletes the infrastructure managed by the respective Terraform environment.
+
+IMPORTANT:
+
+Before destroying an environment, initialize its respective backend configuration.
+
+For example, if the current backend is PROD and we want to destroy DEV, first switch to the DEV backend.
+Similarly, if the current backend is DEV and we want to destroy PROD, first switch to the PROD backend.
+
+
+WHAT GETS DELETED?
+
+DEV:
+- EC2 instance
+- Security Group
+
+PROD:
+- EC2 instance
+- Security Group
+
+
+WHAT DOES NOT GET DELETED?
+
+- DEV S3 bucket
+- PROD S3 bucket
+- Remote state files stored in S3
+
+Terraform destroy deletes the managed infrastructure. It does not delete the S3 buckets used as remote backends.
+
+
+IMPORTANT POINTS TO REMEMBER:
+-----------------------------
+
+1. We use the same Terraform configuration for DEV and PROD.
+2. We maintain separate .tfvars files for each environment.
+3. We use -var-file to select environment-specific variable values.
+4. We use separate S3 backend configuration files for DEV and PROD.
+5. We use -backend-config to provide backend configuration values during Terraform initialization.
+6. We use -reconfigure when switching between backend configurations without migrating the existing state.
+7. We use terraform plan to preview infrastructure changes.
+8. We use terraform apply to create the infrastructure.
+9. We use terraform destroy to delete the managed infrastructure.
+10. Before performing operations on an environment,make sure Terraform is configured with that environment's backend.
+
+
+##IMP)PROJECT: INTERVIEW STORY:
+--------------------------------
+
+In our project, we maintained multiple environments such as DEV, UAT, SIT, STAGING and PROD.
+
+To maintain consistency across all environments, we kept the common Terraform configuration in a single root directory.
+
+We did not maintain separate copies of these common configuration files for NON-PROD and PROD.
+Instead, we created individual directories for each environment.
+
+DEV directory:
+- dev.tfvars
+- backend.hcl
+
+SIT directory:
+- sit.tfvars
+- backend.hcl
+
+UAT directory:
+- uat.tfvars
+- backend.hcl
+
+STAGING directory:
+- staging.tfvars
+- backend.hcl
+
+PROD directory:
+- prod.tfvars
+- backend.hcl
+
+We used separate .tfvars files to provide environment-specific variable values, 
+We also maintained individual S3 buckets for each environment to store their respective Terraform state files.
+
+Each environment used its own S3 bucket and state file.
+
+
+This helped us maintain independent state management while using the same common Terraform configuration.
+
+The main advantage of this approach was consistency, any common configuration change could be maintained in one place and applied across all environments, 
+while environment specific values and state remained separate.
+
+
+
+
+2. WORKSPACE APPROACH:
+----------------------
+
+*)Terraform Workspaces allow us to manage multiple instances of the same Terraform configuration, with a separate state for each workspace.
+*)Each workspace maintains its own Terraform state.
+
+For example, we can manage DEV and PROD environments using the same Terraform configuration by creating separate workspaces.
+
+
+WHY DO WE NEED WORKSPACES?
+
+In real-time projects, we maintain different environments such as DEV, QA and PROD.
+Instead of maintaining separate copies of the Terraform configuration for each environment, we can use the same configuration and create separate workspaces.
+
+
+Example:
+
+DEV  -> t3.micro
+PROD -> t3.small
+
+This helps us reuse common Terraform configuration while maintaining separate state for each environment.
+
+
+PROJECT DIRECTORY STRUCTURE:
+
+workspaces/
+|
+|-- ec2-sg.tf
+|-- locals.tf
+|-- provider.tf
+|-- variables.tf
+
+
+TERRAFORM WORKSPACE COMMANDS:
+-----------------------------
+
+1. List available workspaces:
+
+*)terraform workspace list Displays all available workspaces. The * symbol indicates the currently selected workspace.
+
+2. Create a new workspace:
+
+*)terraform workspace new dev -> Creates a new workspace named dev and automatically switches to it.
+
+3. Create another workspace:
+
+*)terraform workspace new prod -> Creates a new workspace named prod and automatically switches to it.
+
+4. Switch to an existing workspace:
+
+*)terraform workspace select dev -> Switches to the existing DEV workspace.
+
+*)terraform workspace select prod -> Switches to the existing PROD workspace.
+
+5. Display the current workspace:
+
+*)terraform workspace show -> Displays the currently selected workspace.
+
+6. Delete a workspace:
+
+*)terraform workspace delete dev -> Deletes an existing workspace if it is not currently selected and its state has no managed resources.
+
+Note: Deleting a workspace does not destroy its infrastructure.
+
+
+TERRAFORM.WORKSPACE:
+--------------------
+
+'terraform.workspace' is a built-in Terraform expression that returns the name of the currently selected workspace.
+
+Example:
+
+DEV workspace  -> terraform.workspace returns "dev"
+PROD workspace -> terraform.workspace returns "prod"
+
+Trainer's locals.tf:
+
+locals {
+  ami_id      = "ami-0055977a6e828a4f4"
+  common_name = "${var.project}-${terraform.workspace}"
+
+  common_tags = {
+    Project   = var.project
+    Terraform = "true"
+  }
+}
+
+If DEV is selected:
+common_name = roboshop-dev
+
+If PROD is selected:
+common_name = roboshop-prod
+
+
+STATE FILE MANAGEMENT
+-------------------------
+
+Terraform automatically manages separate state files for different workspaces.
+We don't need to manually create and maintain separate state files for each workspace.
+
+In our project, both DEV and PROD used the one same S3 bucket and same configured state key:
+
+Bucket:
+megham-remote-state
+
+Configured key:
+workspaces.tfstate
+
+Actual state paths observed in S3:
+
+DEV:
+env:/dev/workspaces.tfstate
+
+PROD:
+env:/prod/workspaces.tfstate
+
+Therefore:
+
+- Same S3 bucket.
+- Same configured backend key.
+- Separate workspace-specific state paths.
+
+Note:
+The default workspace uses the configured key directly. Non-default workspaces use workspace-specific paths.
+
+
+HANDS-ON EXECUTION:
+-------------------
+
+All commands were executed from the workspaces directory.
+
+
+DEV ENVIRONMENT
+----------------
+
+Step-1: Initialize Terraform:
+
+terraform init -> Initializes the Terraform working directory, configures the S3 backend and installs the required providers.
+
+Step-2: List available workspaces:
+
+terraform workspace list -> Initially, only the default workspace was available.
+
+Step-3: Create DEV workspace:
+
+terraform workspace new dev -> Creates and automatically switches to the DEV workspace.
+
+Step-4: Generate execution plan:
+
+terraform plan -> Terraform checks the configuration and DEV workspace state and displays the infrastructure changes required.
+
+Step-5: Create infrastructure:
+
+terraform apply -> Creates the resources after confirmation.
+
+DEV RESULT:
+
+- EC2 instance type: t3.micro
+- EC2 name: roboshop-dev-workspace
+- Security Group: roboshop-dev-workspace-sg
+- Resources created: 2
+- DEV state stored separately in S3.
+
+
+PROD ENVIRONMENT
+-----------------
+
+Step-1: Create PROD workspace:
+
+terraform workspace new prod
+
+Creates and automatically switches to the PROD workspace.
+
+Step-2: Generate execution plan:
+
+terraform plan -> Terraform generates the execution plan using the currently selected PROD workspace.
+
+Step-3: Create infrastructure:
+
+terraform apply -> Creates the resources after confirmation.
+
+PROD RESULT:
+------------
+
+- EC2 instance type: t3.small
+- EC2 name: roboshop-prod-workspace
+- Security Group: roboshop-prod-workspace-sg
+- Resources created: 2
+- PROD state stored separately in S3.
+
+
+ADVANTAGES OF WORKSPACES:
+-------------------------
+
+1. We can reuse the same Terraform configuration for multiple environments.
+2. Each workspace maintains its own separate state.
+3. Terraform automatically manages workspace state through the configured backend.
+4. We can switch between environments using workspace commands.
+5. Common configuration can be maintained in one place, helping maintain consistency across environments.
+
+
+LIMITATIONS OF WORKSPACES:
+--------------------------
+
+1. All workspaces share the same Terraform configuration.
+2. Workspaces alone do not provide complete environment isolation.
+3. Selecting the wrong workspace can result in changes being applied to the wrong environment.
+4. Workspaces may not be suitable when environments require completely separate access controls,credentials or backend configurations.
+
+
+.TFVARS APPROACH VS WORKSPACE APPROACH:
+----------------------------------------
+
+.TFVARS APPROACH:
+-----------------
+
+ADVANTAGES:
+
+
+1. We can manage multiple environments using the same Terraform configuration.
+2. Supports separate backend configurations(telling Terraform where and how to store its state file.) and separate S3 buckets for each environment.
+3. Separate environment-specific variable values.
+
+DISADVANTAGES:
+
+1. We need to maintain separate .tfvars files for each environment.
+2. We need to provide the correct -var-file during execution.
+3. We need to initialize Terraform with the appropriate backend configuration when switching environments.
+
+
+WORKSPACE APPROACH:
+-------------------
+
+ADVANTAGES:
+
+1. We can manage multiple environments using the same Terraform configuration.
+2. Terraform automatically manages workspace-specific state.
+4. Easy to create and switch between workspaces using Terraform commands.
+
+DISADVANTAGES:
+
+1. Workspaces share the same bucket and same backend configuration.
+2. Workspaces do not provide complete environment isolation.
+3. Selecting the wrong workspace can accidentally affect the wrong environment.
+
+
+Both approaches allow us to reuse common Terraform configuration across multiple environments.
+
+---------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+3) TERRAFORM – MODULES:
+-----------------------
+
+*** IMP-REAL_WORLD APPROACH *** :)
+
+*)A Terraform module is a collection of Terraform configuration files grouped together to manage a particular set of
+  infrastructure resources.
+
+*)Modules help us organize and reuse infrastructure code across multiple projects.
+
+WHY DO WE NEED MODULES?
+------------------------
+
+In real-time projects, different applications may require common infrastructure resources such as:
+
+- EC2
+- VPC
+- Security Groups
+- RDS
+
+Instead of writing the same resource configurations repeatedly in every project, we can create reusable modules
+and call them whenever required.
+
+SYNTAX TO CALL A MODULE:
+------------------------
+
+module "<module_name>" {
+
+  source = "<module_path>"
+
+  <input_variable_1> = "<value>"
+  <input_variable_2> = "<value>"
+}
+
+module        -> Keyword used to call a module.
+<module_name> -> can be any meaningful name 
+source        -> Specifies the module location.
+<input_variables> -> Input values that need to be passed to the module.
+
+EXAMPLE:
+
+module "ec2" {
+  source        = "../Shared-Modules/ec2"
+  ami_id        = "ami-123456"
+  instance_type = "t3.micro"
+}
+
+
+NOTE:
+The input variable names must match the variables declared inside the module's variables.tf.
+
+
+#)Example: All three projects can use the same EC2 module.
+-----
+
+Project A -> Roboshop
+Project B -> Expense
+Project C -> Catalogue
+
+
+We create reusable infrastructure modules and call them from different Terraform projects.
+
+Example directory structure:
+
+Shared-Modules/
+|
+|-- ec2/
+|   |-- main.tf
+|   |-- variables.tf
+|   |-- outputs.tf
+|   |-- README.md
+|
+|-- security-group/
+    |-- main.tf
+    |-- variables.tf
+    |-- outputs.tf
+    |-- README.md
+
+
+Project structure:
+
+Roboshop/
+|-- main.tf
+
+Expense/
+|-- main.tf
+
+Catalogue/
+|-- main.tf
+
+
+main.tf      -> Contains the infrastructure resource configurations.
+variables.tf -> Declares input variables required by the module.
+outputs.tf   -> Defines the values returned by the module.
+README.md    -> Explains how to use the module, including required inputs, optional inputs, outputs and usage examples.
+
+Each project can call the same EC2 and Security Group modules by providing its own input values.
+This avoids writing the same resource configurations again in every project.
+
+
+INPUT AND OUTPUT REFERENCES IN MODULES:
+---------------------------------------
+
+1. Variable names declared in PROJECT variables.tf must match the variable names in MODULE variables.tf
+2. Output block names declared in PROJECT outputs.tf do not need to match the Output block names in MODULE outputs.tf
+3. ACCESSING MODULE OUTPUT:
+
+To access the values,
+
+Syntax: 
+module.<module_name>.<output_block_name in reusable module> 
+
+Example:
+
+module.ec2-module.instance_id
+
+ec2-module  -> Must match the module block name in the project.
+instance_id -> Must match the output block name in the reusable module.
+
+
+WHO CREATES TERRAFORM MODULES?
+------------------------------
+
+*)Both DevOps Engineers and Platform Engineers can create and maintain Terraform modules.
+*)Platform Engineers often create standardized reusable modules for multiple development teams.
+*)DevOps Engineers can use these modules in their projects and can also create modules based on project requirements.
+
+
+ADVANTAGES OF MODULES:
+----------------------
+
+1. Avoids writing the same infrastructure code repeatedly.
+2. Allows us to reuse infrastructure components across multiple projects.
+3. Makes Terraform code easier to organize and maintain.
+4. Helps maintain consistency across projects.
+5. Makes infrastructure code easier to standardize.
+
+
+#)DIFFERENCE B/W .TFVARS, WORKSPACES AND MODULES:
+-------------------------------------------------
+
+.TFVARS APPROACH:
+
+Used to manage multiple environments with same configuration but different environment-specific variable values.
+
+WORKSPACE APPROACH:
+
+Used to manage multiple environments with same configuration by selecting different Terraform workspaces(like DEV, QA and PROD)
+
+MODULES APPROACH:
+
+Used to create reusable components that can be called from different Terraform configurations and projects.
+
+
