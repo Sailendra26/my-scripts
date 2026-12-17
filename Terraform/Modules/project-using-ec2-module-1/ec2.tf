@@ -1,6 +1,6 @@
 module "ec2-module" {
 
-    source = "../reusable-module"
+    source = "../reusable-ec2-module-1"
 
     ami_id = var.ami_id
     instance_type_name = var.instance_type_name

@@ -2363,3 +2363,9 @@ MODULES APPROACH:
 Used to create reusable components that can be called from different Terraform configurations and projects.
 
 
+SESSION-37:
+------------
+
+Discussed VPC Creation automation through Terraform and VPC Peering Concept and VPC Peering manual creation
+
+NOTE: For this concept notes, please refer to the AWS-services notes
