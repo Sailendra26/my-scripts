@@ -329,3 +329,593 @@ Default output format:
 
 if all the requested deatails submitted then the configuration will be done with this step.
 
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+SESSION -35:
+------------
+
+# 1) VPC (Virtual Private Cloud):
+---------------------------------
+
+Definition:
+
+A VPC is a logically isolated virtual network in AWS where we can launch and manage resources such as EC2 instances and databases.
+When creating a VPC, we specify a CIDR range to define the IP address range available within that network.
+
+**Why do we use VPC?**
+
+- To create an isolated network environment for AWS resources.
+- To manage IP address ranges.
+- To control communication between resources.
+- To manage network access and connectivity.
+
+**How does it work?
+
+A VPC provides an overall network range for the AWS resources that we want to host.
+For example, when we create a VPC with the CIDR range `10.0.0.0/16`, we allocate the IP address range `10.0.0.0 – 10.0.255.255` to that VPC.
+This range is used to create smaller networks called subnets, where we can launch resources such as EC2 instances.
+
+**Can we create multiple VPCs?
+
+Yes. We can create multiple VPCs by assigning a separate CIDR range to each VPC.
+
+For example:
+
+- VPC 1: `10.0.0.0/16`
+- VPC 2: `10.1.0.0/16`
+
+Each VPC has its own IP address range and is logically isolated from the other by default.
+
+We generally use non-overlapping CIDR ranges when creating VPCs, especially when we may need to connect them later.
+
+
+# 2) CIDR (Classless Inter-Domain Routing):
+-------------------------------------------
+
+Definition:
+
+CIDR is a method used to define an IP address range using an IP address followed by a prefix length.
+
+**Why do we use CIDR?**
+
+- To define the IP address range for a VPC.
+- To divide a VPC into smaller subnet ranges.
+- To manage IP addresses efficiently.
+
+
+Understanding an IPv4 address:)
+
+An IPv4 address contains 32 bits, divided into four octets. Each octet contains 8 bits and can have a value from 0 to 255.
+
+For example: `10.0.0.0/16`
+
+**What does /16 mean?
+
+Consider the VPC CIDR `10.0.0.0/16`.
+
+- `/16` means the first 16 bits represent the network portion.
+- The remaining 16 bits represent the host portion.
+- In this particular example, the first two octets (`10.0`) remain fixed.
+- The third and fourth octets can vary from 0 to 255.
+
+Therefore, the complete IP address range is:
+
+`10.0.0.0 – 10.0.255.255`
+
+This VPC contains 65,536 total IPv4 addresses.
+
+For example, the following IP addresses all fall within this VPC range:
+
+- `10.0.1.10`
+- `10.0.50.20`
+- `10.0.150.25`
+- `10.0.255.200`
+
+These are individual IP addresses within the overall VPC range. They are not separate VPCs or subnet ranges.
+
+**What does /24 mean?
+
+Consider the CIDR `10.0.1.0/24`.
+
+- `/24` means the first 24 bits represent the network portion.
+- The remaining 8 bits represent the host portion.
+- In this example, the first three octets (`10.0.1`) remain fixed.
+- The fourth octet can vary from 0 to 255.
+
+Therefore, the complete IP address range is:
+
+`10.0.1.0 – 10.0.1.255`
+
+Total IP addresses: 256.
+
+**How do we calculate the number of subnets?
+
+A VPC with CIDR `10.0.0.0/16` can theoretically be divided into 256 non-overlapping subnets of `/24` size.
+
+Calculation:
+
+2^(24 - 16) = 2^8 = 256 subnets.
+
+This is because the `/16` VPC has 8 additional bits available for identifying separate `/24` subnet ranges.
+
+
+# 3) Subnets:
+-------------
+
+Definition:
+
+A subnet is a smaller network created inside a VPC using a specifiz CIDR range to divide the network into different sections. 
+It helps us organize AWS resources based on their network and connectivity requirements.
+
+**Why do we use subnets?
+
+- To divide a VPC into smaller networks.
+- To organize AWS resources.
+- To manage network access based on resource requirements.
+- To place resources in different network environments.
+
+
+**How do subnets work inside a VPC?
+
+Consider our VPC:
+
+VPC CIDR: `10.0.0.0/16`
+
+Inside this VPC, we can create multiple subnet CIDR ranges, such as:
+
+- Subnet 1: `10.0.1.0/24`
+- Subnet 2: `10.0.2.0/24`
+- Subnet 3: `10.0.3.0/24`
+- Subnet 4: `10.0.150.0/24`
+- Subnet 5: `10.0.160.0/24`
+
+We can create these subnets because all their IP address ranges fall within the overall VPC CIDR range.
+
+The subnet ranges must not overlap with each other.
+
+The remaining address ranges in the VPC can be used to create additional subnets later.
+
+
+**What are individual IP addresses?
+
+A subnet CIDR defines an IP address range, whereas an individual IP address represents a particular address within that range 
+that can be assigned to a resource.
+
+For example:
+
+If this is your Subnet CIDR: `10.0.1.0/24`
+
+You can write Individual IP addresses starting from:
+
+- `10.0.1.1`
+- `10.0.1.2`
+	:
+	:
+- `10.0.1.10`
+- `10.0.1.20`
+- `10.0.1.255`
+
+These are individual IP addresses within the subnet range. AWS can assign these private IP addresses to resources such as EC2 instances launched inside that subnet.
+
+Similarly, if we create another subnet:
+
+Subnet CIDR: `10.0.150.0/24`
+
+You can write Individual IP addresses starting from:
+
+`10.0.150.1`
+`10.0.150.2`
+`10.0.150.3`
+`10.0.150.20`
+	:
+	:
+`10.0.150.222`
+`10.0.150.255`
+
+An individual IP such as `10.0.150.20` can be assigned to an EC2 instance in that subnet.
+
+For example, `10.0.50.20` is an individual IP address, whereas `10.0.50.0/24` represents a subnet CIDR range.
+
+
+**Important distinction:
+
+- VPC CIDR defines the overall network range.
+- Subnet CIDR defines a smaller network range inside the VPC.
+- Individual IP addresses are assigned to resources inside those subnets.
+
+A resource must use an IP address that belongs to its subnet's CIDR range. An IP from another subnet cannot be assigned to it as its primary private IP.
+
+
+**AWS Reserved IP Addresses:
+
+AWS reserves 5 IP addresses in every IPv4 subnet.
+
+For example, consider the subnet:
+
+`10.0.150.0/24`
+
+Its complete IP range is:
+
+`10.0.150.0 – 10.0.150.255`
+
+AWS reserves the following addresses:
+
+- `10.0.150.0` – Network address.
+- `10.0.150.1` – Reserved for the VPC router.
+- `10.0.150.2` – Reserved for DNS.
+- `10.0.150.3` – Reserved for future use.
+- `10.0.150.255` – Reserved for network broadcast purposes.
+
+The usable IP address range is:
+
+`10.0.150.4 – 10.0.150.254`
+
+Total IP addresses: 256.
+
+AWS-reserved IP addresses: 5.
+
+Usable IP addresses: 251.
+
+For example, AWS can assign `10.0.150.4` as the private IP address of an EC2 instance launched inside this subnet.
+
+
+##)Subnets Explanation:
+-------------------------
+
+*)A subnet is a smaller network created inside a VPC using a specifiz CIDR range to divide the network into different sections. 
+ It helps us organize AWS resources based on their network and connectivity requirements.
+
+Types of Subnets:
+
+In AWS, we mainly work with two types of subnets:
+
+1)Public Subnet:
+
+A public subnet is a subnet that has a route to an Internet Gateway (IGW) through its associated public route table. 
+We use it for resources that require direct internet connectivity, such as web servers.
+
+2)Private Subnet:
+
+A private subnet is a subnet that does not have a direct route to an Internet Gateway through its associated private route table. 
+We use this Private Subnet for resources such as application servers and databases that should not be directly accessible from the internet.
+
+**Why do we use Public and Private Subnets?
+
+- To divide a VPC into smaller networks.
+- To organize resources based on their network requirements.
+- To allow public-facing resources to communicate directly with the internet.
+- To keep internal resources away from direct internet access.
+
+**Real-time example:**
+
+In a typical three-tier application:
+- Web servers are placed in public subnets.
+- Application servers are placed in private subnets.
+- Databases are placed in private subnets.
+
+This helps us separate resources based on their purpose and control their network connectivity.
+
+
+# 4) Internet Gateway (IGW)
+---------------------------
+
+*)An Internet Gateway is a VPC component that allows communication between resources in a VPC and the internet.
+
+**Why do we use an Internet Gateway?
+
+- To enable internet connectivity for resources in public subnets.
+- To allow resources with public IP addresses to communicate with the internet.
+- To provide a connection between a VPC and the internet.
+
+**How does it work?**
+
+- First, we create an Internet Gateway and attach it to the VPC.
+- Then, we add a route to the Internet Gateway in the route table associated with the public subnet.
+- This route is generally configured as `0.0.0.0/0 → Internet Gateway`.
+- Resources in that public subnet can communicate with the internet when they have the required public IP address and security configurations.
+
+**Important points:
+
+- An Internet Gateway is attached to a VPC, not directly to a subnet.
+- A VPC can have only one attached Internet Gateway at a time.
+- Creating and attaching an Internet Gateway alone does not make a subnet public. The associated route table must also have a route to it.
+
+Internet Gateway (IGW) – Traffic Flow:
+
+1. Create an Internet Gateway.
+2. Attach the Internet Gateway to the VPC.
+3. Add a default route (0.0.0.0/0) pointing to the IGW in the route table and associate that route table with the public subnet.
+4. Place resources that require internet connectivity in the public subnet and configure them with public IP addresses and appropriate security settings.
+5. These resources can now communicate with the internet through the Internet Gateway.
+
+Flow:
+
+VPC → Attach IGW → Configure Route Table → Associate Route Table with Public Subnet → Resources with Public IPs → Internet
+
+# 5) Route Tables and Route Associations:
+-----------------------------------------
+
+A Route Table is a set of rules (called routes) that determines where network traffic from a subnet should go.
+
+A route defines where network traffic should go based on its destination IP address range.
+
+Each route contains:
+- Destination: The IP address range to which the traffic is directed.
+- Target: The gateway or network path through which the traffic should be forwarded.
+
+**Why do we use Route Tables?**
+
+- To control how network traffic moves within a VPC.
+- To direct traffic between subnets and external networks.
+- To define how resources communicate with the internet or other networks.
+
+**How does it work?**
+
+When we create a VPC, AWS automatically creates a Main Route Table.
+
+Every route table contains a local route by default, which allows communication between resources within the VPC.
+
+For example:
+
+- Destination: `10.0.0.0/16`
+- Target: `local`
+
+If we want resources in a public subnet to access the internet, we add a default route:
+
+- Destination: `0.0.0.0/0`
+- Target: Internet Gateway (IGW)
+
+We then associate this route table with the public subnet.
+
+For a private subnet, we use a route table without a direct route to the Internet Gateway. If private resources need outbound internet access, we can configure a route through a NAT Gateway.
+
+**Important points:**
+
+- A route table contains multiple routes.
+- A route table can be associated with multiple subnets.
+- A subnet can be associated with only one route table at a time.
+- If a subnet is not explicitly associated with a route table, it uses the VPC's main route table.
+
+Route Table Association:
+
+Route table association is the process of connecting a route table to a subnet so that the subnet follows the routing rules defined in that route table.
+
+For example:
+- We associate a route table containing a route to an Internet Gateway with a public subnet.
+- We associate a route table containing a route to a NAT Gateway with a private subnet that requires outbound internet access.
+
+This allows different subnets to follow different routing rules.
+
+
+# 6) Elastic IP (EIP)
+---------------------
+
+*)An Elastic IP is a static public IPv4 address provided by AWS that we can allocate to AWS resources and retain even when the resource is stopped or replaced.
+
+Why do we use Elastic IP
+
+- To provide a fixed public IP address to a resource.
+- To maintain the same public IP even when the underlying resource changes.
+- To avoid depending on automatically assigned public IP addresses.
+
+**How does it work?
+
+We allocate an Elastic IP from AWS and associate it with a supported resource, such as an EC2 instance or a NAT Gateway.
+Unlike an automatically assigned public IP, which can change when an EC2 instance is stopped and started again, 
+where as, an Elastic IP remains fixed as long as it is allocated to our AWS account.
+
+Example:
+
+A public NAT Gateway requires an Elastic IP address. This provides it with a consistent public IPv4 address for outbound internet communication.
+
+# 7) NAT Gateway (Network Address Translation Gateway):
+-------------------------------------------------------
+
+
+*)A NAT Gateway is an AWS networking service that allows resources in a private subnet to access the internet 
+  without allowing direct inbound connections from the internet.
+
+Why do we use NAT Gateway?
+
+- To allow private subnet resources to access the internet.
+- To download software updates and packages.
+- To access external APIs and other internet services.
+- To keep private resources from being directly accessible from the internet.
+
+**How does it work?
+
+We create a NAT Gateway in a public subnet and associate an Elastic IP with it.Then, we add a route in the private subnet's route table pointing to the NAT Gateway.
+When a resource in the private subnet sends a request to the internet, the traffic is routed through the NAT Gateway. The NAT Gateway translates 
+the private IP address into its public Elastic IP and forwards the request through the Internet Gateway.
+The response traffic comes back through the NAT Gateway and is forwarded to the original private resource.
+
+**Important points:
+
+- A public NAT Gateway is created in a public subnet.
+- It requires an Elastic IP address.
+- The public subnet hosting the NAT Gateway needs a route to the Internet Gateway.
+- Private subnet route tables need a route to the NAT Gateway for outbound internet access.
+
+Outbound Traffic Flow:
+
+Private Resource
+        ↓
+Private Subnet Route Table
+        ↓
+NAT Gateway (Public Subnet)
+        ↓
+Public Subnet Route Table
+        ↓
+Internet Gateway
+        ↓
+Internet
+
+Response Traffic:
+
+Internet
+   ↓
+Internet Gateway
+   ↓
+NAT Gateway
+   ↓
+Private Resource
+
+
+VPC – Manual Implementation Steps:
+
+1. Create a VPC
+   - Go to VPC Dashboard.
+   - Select Create VPC.
+   - Provide VPC name and IPv4 CIDR range.
+   - Enable DNS hostnames.
+   - Create VPC.
+
+2. Create Subnets
+   - Create Public Subnet.
+   - Create Private Subnet.
+   - Select the respective VPC.
+   - Provide subnet CIDR ranges and Availability Zones.
+   - Enable auto-assign public IPv4 for Public Subnet.
+
+3. Create Internet Gateway
+   - Create an Internet Gateway.
+   - Attach it to the VPC.
+
+4. Create Route Tables
+   - Create a Public Route Table.
+   - Create a Private Route Table.
+   - Add a route in Public Route Table:
+     Destination: 0.0.0.0/0
+     Target: Internet Gateway.
+   - Associate it with the Public Subnet.
+
+5. Create NAT Gateway
+   - create an Elastic IP.
+   - Create NAT Gateway in the Public Subnet.
+   - Assign the Elastic IP to NAT Gateway.
+   - Add a route in Private Route Table:
+     Destination: 0.0.0.0/0
+     Target: NAT Gateway.
+   - Associate it with the Private Subnet.
+
+6. Verify the Configuration
+   - Check subnet associations.
+   - Check route table entries.
+   - Check Internet Gateway attachment.
+   - Check NAT Gateway status and Elastic IP association. 
+ 
+
+
+##) VPC Peering:
+----------------
+
+*)VPC Peering is used to establish a private network connection between two VPCs. 
+  It allows resources in one VPC to communicate with resources in another VPC using their private IP addresses.
+
+**Why do we need VPC Peering?
+
+Suppose we have two VPCs, VPC1 and VPC2. If an application in VPC1 needs to access a database or another resource in VPC2, then 
+we need to establish a VPC Peering connection between them.This allows resources in both VPCs to communicate privately without sending traffic over the public internet.
+Creating a peering connection alone does not enable communication. We must configure the required routes on both sides.
+
+
+**How does VPC Peering work?
+
+To establish communication between two VPCs:
+
+1. Create a VPC Peering connection request from one VPC (requester).
+2. Accept the request from the other VPC (accepter).
+3. Update the respective route tables in both VPCs.
+4. Allow the required traffic through Security Groups and Network ACLs.
+
+Creating a peering connection alone does not enable communication. We must configure the required routes on both sides.
+
+
+**VPC Peering Connection:
+
+Only one peering connection request is needed.
+
+- VPC1 sends a peering connection request to VPC2.
+- VPC2 accepts that request.
+- Now the peering connection is established.
+
+We don't need to create another peering request from VPC2 to VPC1.
+
+
+**Route Table Configuration:
+
+Suppose we have:
+
+- VPC1 CIDR: `10.0.0.0/16`
+- VPC2 CIDR: `10.1.0.0/16`
+
+In VPC1 route table:
+- VPC1 to VPC2: To allow traffic from VPC1 to reach VPC2, we need to add VPC2's CIDR range as the destination in VPC1's route table and 
+  select the VPC Peering Connection as the target.
+
+In VPC2 route table:
+- VPC2 to VPC1: To allow traffic from VPC2 to reach VPC1, we need to add VPC1's CIDR range as the destination in VPC2's route table and 
+  select the same VPC Peering Connection as the target.
+
+This allows traffic from each VPC to reach the other VPC through the peering connection.
+
+Note:
+We need to add the peering routes in the route tables associated with the subnets whose resources need to communicate with the other VPC.
+
+
+**CIDR Range Requirement:
+
+VPC Peering does not support overlapping CIDR ranges. Both VPCs must have non-overlapping CIDR ranges to avoid routing conflicts.
+which means VPCs CIDR range should be unique.
+
+For example:
+- VPC1: `10.0.0.0/16`
+- VPC2: `10.1.0.0/16`
+
+These ranges do not overlap, so they can be peered.
+
+
+VPC Peering can be established between:
+
+1. Two VPCs in the same AWS account and same region.
+2. Two VPCs in the same AWS account but different regions.
+3. Two VPCs in different AWS accounts and same region.
+4. Two VPCs in different AWS accounts and different regions.
+
+All four combinations are supported by AWS VPC Peering.
+
+
+**Non-Transitive Peering:
+
+VPC Peering does not support indirect communication between VPCs.
+
+For example, suppose:
+- VPC1 is peered with VPC2.
+- VPC2 is peered with VPC3.
+
+If VPC1 is connected to VPC2 and VPC2 is connected to VPC3, VPC1 cannot communicate with VPC3 through VPC2.
+So, To establish communication between VPC1 and VPC3, we need a separate, direct VPC Peering connection between them.
+Similarly, VPC Peering cannot be used to access an on-premises network through another VPC's VPN connection.
+
+
+**Important Limitations:
+
+- VPC Peering does not support overlapping CIDR ranges(means it won't support same CIDR IP ranges).
+- VPC Peering does not support transitive routing.
+- A peering connection must be accepted by the accepter before it becomes active.
+- Route tables must be configured on both sides.
+- Security Groups and Network ACLs must allow the required traffic.
+- A VPC Peering connection cannot be used as a transit connection to another VPC or network.
+  This means we cannot use one VPC as a middle network to access another VPC or an on-premises network through a VPC Peering connection.
+  VPC Peering supports only direct communication between the two connected VPCs. It does not support forwarding traffic to other networks.
+  
+  
+**Interview Summary:
+
+VPC Peering is a networking feature in AWS that allows two VPCs to communicate privately using their private IP addresses. 
+We can establish peering between VPCs in the same account, different accounts, and different regions. However, their CIDR ranges must not overlap. 
+After creating and accepting the peering connection, we must update the respective route tables on both sides to enable communication. 
+VPC Peering does not support transitive routing(indirect connection not allowed).
+
