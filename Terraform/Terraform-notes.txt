@@ -2366,6 +2366,14 @@ Used to create reusable components that can be called from different Terraform c
 SESSION-37:
 ------------
 
-Discussed VPC Creation automation through Terraform and VPC Peering Concept and VPC Peering manual creation
+Discussed VPC automation creation through Terraform and VPC Peering Concept and VPC Peering manual creation and vpc peering terraform automaation,
+also roboshop infra : 00-vpc and 10-sg 
 
 NOTE: For this concept notes, please refer to the AWS-services notes
+
+
+SESSION-38:
+-----------
+
+infra
+10-sg and 20-bastion and load balancer concept
