@@ -16,7 +16,11 @@ variable "sg_names" {
         # frontend
         "frontend",
         # bastion
-        "bastion"
+        "bastion",
+        # frontend ALB
+        "frontend_alb",
+        # backend ALB
+        "backend_alb"
     ]    
   
 }
