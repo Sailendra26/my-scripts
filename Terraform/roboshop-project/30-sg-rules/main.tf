@@ -39,7 +39,7 @@ resource "aws_security_group_rule" "rabbitmq_bastion" {
 }
 
 # allowing traffic from bastion to redis 
-resource "aws_security_group_rule" "rabbitmq_bastion" {
+resource "aws_security_group_rule" "redis_bastion" {
   type              = "ingress"
   security_group_id = local.redis_sg_id
   source_security_group_id = local.bastion_sg_id
