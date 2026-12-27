@@ -1,5 +1,5 @@
 locals {
-  ami_id = var.ami_id
+  ami_id             = var.ami_id
   common_name_suffix = "${var.project_name}-${var.environment}"
 
   databases = {
