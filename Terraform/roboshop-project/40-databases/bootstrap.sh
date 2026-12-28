@@ -12,7 +12,7 @@ ANSIBLE_DIR=roboshop-ansible-integration-terraform
 
 mkdir -p $REPO_DIR
 mkdir -p /var/log/roboshop/
-touch ansible.log
+touch /var/log/roboshop/ansible.log
 
 cd $REPO_DIR
 
