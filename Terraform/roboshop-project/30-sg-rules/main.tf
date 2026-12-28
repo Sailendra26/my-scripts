@@ -8,7 +8,7 @@ resource "aws_security_group_rule" "backend_alb_bastion" {
   to_port           = 80
 }
 
-##### Bastion SG Rules ##### bastion laptop
+# connecting to bastion from laptop
 resource "aws_security_group_rule" "bastion_laptop" {
   type              = "ingress"
   security_group_id = local.bastion_sg_id
@@ -49,7 +49,7 @@ resource "aws_security_group_rule" "redis_bastion" {
 }
 
 # allowing traffic from bastion to mysql 
-resource "aws_security_group_rule" "redis_bastion" {
+resource "aws_security_group_rule" "mysql_bastion" {
   type              = "ingress"
   security_group_id = local.mysql_sg_id
   source_security_group_id = local.bastion_sg_id
