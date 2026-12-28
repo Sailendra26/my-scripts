@@ -3,12 +3,12 @@
 component=$1
 env=$2
 dnf install ansible -y
-# ansible-pull -U https://github.com/Sailendra26/roboshop-ansible-integration-terraform.git -e component=$component instances.yaml
+# ansible-pull -U https://github.com/Sailendra26/roboshop-ansible-integration-terraform.git -e component=$component main.yaml
 
 
 REPO_URL=https://github.com/Sailendra26/roboshop-ansible-integration-terraform.git
 REPO_DIR=/opt/roboshop/ansible
-ANSIBLE_DIR=ansible-roboshop-roles-tf
+ANSIBLE_DIR=roboshop-ansible-integration-terraform
 
 mkdir -p $REPO_DIR
 mkdir -p /var/log/roboshop/
